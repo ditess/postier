@@ -16,6 +16,9 @@ l'avance et la publie à l'heure, **même si ton PC est éteint**. Postier n'est
 4. Clique sur **Connecter Buffer** : la page de Buffer s’ouvre dans ton navigateur. Connecte-toi (ou crée un compte).
 5. Clique sur **Ajouter mes réseaux**, relie tes comptes dans l’onglet de Buffer, puis reviens sur Postier.
 
+Ensuite, ouvre Postier comme une autre appli : tape « Postier » dans la recherche de Windows. Il s'ajoute au menu Démarrer
+au premier lancement ; si tu déplaces son dossier, relance `Postier.cmd` une fois.
+
 Chacun installe sa copie et utilise son propre compte Buffer.
 
 ## Mettre à jour

@@ -3,6 +3,7 @@
 const { spawn } = require('child_process');
 const { PORT, assurerServeur } = require('./lib/lancer');
 const { trouverNavigateur } = require('./lib/navigateur');
+const { poserRaccourci } = require('./lib/raccourci');
 
 const url = 'http://localhost:' + PORT + '/';
 
@@ -14,4 +15,5 @@ assurerServeur().then(() => {
   const p = spawn(prog, args, { detached: true, stdio: 'ignore' });
   p.on('error', () => console.log('Ouvre cette adresse dans ton navigateur : ' + url));
   p.unref();
+  return poserRaccourci().catch(() => {}); // sans raccourci, Postier marche quand même
 }).catch(e => { console.error(e.message); process.exitCode = 1; });

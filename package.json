@@ -1,6 +1,6 @@
 {
   "name": "postier",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Planning local pour publier ses vidéos sur les réseaux, à la date et à l'heure voulues.",
   "license": "MIT",
   "private": true,
@@ -12,6 +12,6 @@
     "serveur": "node serveur.js",
     "test": "node --test"
   },
-  "nouveautes": "Claude regarde ta vidéo, écrit un texte par réseau et choisit la couverture. Bouton « Relier Claude » dans les réglages.",
+  "nouveautes": "Postier s'ajoute tout seul au menu Démarrer : tape « Postier » dans la recherche de Windows.",
   "repository": "github:ditess/postier"
 }
