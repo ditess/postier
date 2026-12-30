@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Postier</title>
+<link rel="icon" href="icone.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-gauche" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
+  <symbol id="i-droite" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+  <symbol id="i-croix" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+  <symbol id="i-relire" viewBox="0 0 24 24"><path d="M18.5 9A7 7 0 1 0 19 13.5M19 5v4.2h-4.2"/></symbol>
+  <symbol id="i-reglages" viewBox="0 0 24 24"><path d="M4.5 8h8M17.5 8h2M4.5 16h2M11.5 16h8"/><circle cx="15" cy="8" r="2.3"/><circle cx="9" cy="16" r="2.3"/></symbol>
+</svg>
+
+<header class="tete">
+  <h1>Postier</h1>
+  <button type="button" id="maj" class="bouton maj" hidden>Mise à jour</button>
+  <button type="button" id="ouvrir-reglages" class="rond" aria-label="Réglages" title="Réglages" hidden><svg class="icone"><use href="#i-reglages"/></svg></button>
+</header>
+
+<main id="accueil" class="accueil" hidden>
+  <canvas data-matiere data-depart="47" aria-hidden="true"></canvas>
+  <div class="mots">
+    <h2>Dépose tes vidéos, elles partent à l’heure.</h2>
+    <p>Postier publie sur tes réseaux avec ton compte Buffer gratuit, même quand ton PC est éteint.</p>
+    <button type="button" id="connecter" class="principal grand">Connecter Buffer</button>
+    <p id="aide-connexion" class="note">La page de Buffer s’ouvre dans ton navigateur. Pas de compte ? Tu peux en créer un là-bas.</p>
+    <button type="button" id="copier-lien" class="lien" hidden>Copier le lien pour un autre navigateur</button>
+    <details>
+      <summary>Utiliser une clé Buffer</summary>
+      <form id="form-cle">
+        <label for="cle">Colle une clé créée dans <a href="https://publish.buffer.com/settings/api" id="page-cle">les réglages de Buffer</a></label>
+        <div class="ligne"><input id="cle" class="champ" type="password" autocomplete="off" required><button type="submit" class="bouton">Valider</button></div>
+      </form>
+    </details>
+  </div>
+</main>
+
+<main id="bureau" class="bureau" hidden>
+  <form id="carte" class="scene" aria-label="Nouveau post">
+    <canvas id="matiere" data-matiere data-depart="21" aria-hidden="true"></canvas>
+    <input type="file" id="fichier" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" class="cache">
+    <label for="fichier" id="depot" class="depot"><strong id="depot-texte">Dépose une vidéo</strong><span>ou clique pour la choisir</span></label>
+
+    <div id="premier" class="premier" hidden>
+      <h2>Relie tes réseaux pour commencer</h2>
+      <p id="aide-premier" class="note">TikTok, Instagram, YouTube… jusqu’à 3 avec l’offre gratuite.</p>
+      <div class="puces"><button type="button" id="ajouter-premier" class="principal">Ajouter mes réseaux</button><button type="button" id="relire-premier" class="lien" hidden>C’est ajouté</button></div>
+    </div>
+
+    <div id="tenue" class="tenue" hidden><div id="apercu" class="apercu">
+      <button type="button" id="retirer" class="rond" aria-label="Retirer la vidéo" title="Retirer la vidéo"><svg class="icone"><use href="#i-croix"/></svg></button>
+    </div></div>
+
+    <div id="compose" class="compose" hidden>
+      <label for="texte" class="cache">Description</label>
+      <textarea id="texte" rows="3" placeholder="Écris la description…"></textarea>
+      <div id="bloc-youtube" hidden>
+        <label for="titre" class="note">Titre sur YouTube</label>
+        <input id="titre" type="text" maxlength="100" placeholder="Repris de ta description">
+      </div>
+
+      <div class="puces" role="group" aria-label="Réseaux">
+        <div id="liste-reseaux" class="puces"></div>
+        <button type="button" id="ajouter-reseau" class="puce ajout"><svg class="icone"><use href="#i-plus"/></svg><span>Ajouter</span></button>
+        <button type="button" id="relire-reseaux" class="lien" hidden>C’est ajouté</button>
+      </div>
+      <p id="aide-reseaux" class="note" hidden></p>
+      <p id="trop" class="souci" role="alert" hidden></p>
+
+      <div class="puces">
+        <label class="moment"><span class="cache">Jour</span><input id="jour" type="date" required></label>
+        <label class="moment"><span class="cache">Heure</span><input id="heure" type="time" required></label>
+      </div>
+
+      <details id="options">
+        <summary>Plus d’options</summary>
+        <div class="options">
+          <label class="inter"><input type="checkbox" id="ia"><i></i>Signaler comme créé avec l’IA</label>
+          <label class="inter" id="bloc-enfants"><input type="checkbox" id="enfants"><i></i>YouTube : destinée aux enfants</label>
+          <div id="textes"></div>
+        </div>
+      </details>
+
+      <button type="submit" id="programmer" class="principal grand">Programmer</button>
+    </div>
+  </form>
+
+  <section class="planning" aria-label="Planning">
+    <div class="barre">
+      <h2 id="semaine"></h2>
+      <p id="ailleurs" class="note"></p>
+      <button type="button" id="aujourdhui" class="bouton">Cette semaine</button>
+      <button type="button" id="actualiser" class="rond" aria-label="Actualiser" title="Actualiser"><svg class="icone"><use href="#i-relire"/></svg></button>
+      <button type="button" id="avant" class="rond" aria-label="Semaine précédente"><svg class="icone"><use href="#i-gauche"/></svg></button>
+      <button type="button" id="apres" class="rond" aria-label="Semaine suivante"><svg class="icone"><use href="#i-droite"/></svg></button>
+    </div>
+    <div id="jours" class="jours"></div>
+  </section>
+</main>
+
+<dialog id="detail" autofocus><div id="detail-corps"></div></dialog>
+
+<dialog id="fenetre-maj" autofocus>
+  <h2 id="maj-titre"></h2>
+  <p id="maj-texte" class="texte-long"></p>
+  <p class="note">Postier se relance tout seul. Ta connexion et tes posts restent en place.</p>
+  <div class="pied"><button type="button" id="maj-tard" class="bouton">Plus tard</button><button type="button" id="maj-installer" class="principal">Mettre à jour</button></div>
+</dialog>
+
+<dialog id="reglages" autofocus>
+  <h2>Réglages</h2>
+  <h3>Piloter Postier avec Claude</h3>
+  <p>Lance cette commande une fois dans un terminal. Ensuite, dis à Claude : «&nbsp;programme cette vidéo jeudi à 18&nbsp;h&nbsp;».</p>
+  <div class="ligne"><input id="commande" class="champ" type="text" readonly aria-label="Commande pour Claude"><button type="button" id="copier" class="bouton">Copier</button></div>
+  <h3>Compte Buffer</h3>
+  <p id="info-compte"></p>
+  <button type="button" id="deconnecter" class="bouton">Déconnecter Buffer</button>
+  <h3>Version</h3>
+  <p id="info-version"></p>
+  <button type="button" id="maj-chercher" class="bouton">Chercher une mise à jour</button>
+  <h3>Arrêter Postier</h3>
+  <p>Les posts déjà chez Buffer partiront quand même. Ceux en attente ont besoin de Postier pour partir.</p>
+  <button type="button" id="quitter" class="bouton">Arrêter Postier</button>
+  <form method="dialog" class="pied"><button class="clair">Fermer</button></form>
+</dialog>
+
+<div id="avis" class="avis" role="status" aria-live="polite"></div>
+<script src="matiere.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Un lanceur Windows doit garder ses fins de ligne Windows, même dans l’archive téléchargée.
+*.cmd -text
+*.ico binary
+*.png binary
+*.ttf binary

@@ -1,0 +1,17 @@
+{
+  "name": "postier",
+  "version": "0.1.0",
+  "description": "Planning local pour publier ses vidéos sur les réseaux, à la date et à l'heure voulues.",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node ouvrir.js",
+    "serveur": "node serveur.js",
+    "test": "node --test"
+  },
+  "nouveautes": "Première version de Postier",
+  "repository": "github:ditess/postier"
+}
