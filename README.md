@@ -35,12 +35,16 @@ revient toute seule. Rien ne s'installe sans ton clic.
 
 ## Avec Claude
 
-Dans **Réglages**, copie la commande et lance-la une fois dans un terminal :
+Dans **Réglages**, clique « Relier Claude », puis redémarre Claude. Demande ensuite par exemple : « poste la vidéo qui est
+sur mon bureau jeudi à 18 h sur tous mes réseaux ». Claude :
 
-    claude mcp add --scope user postier -- node "CHEMIN/postier/mcp.js"
+1. regarde les images de la vidéo (pas le son : si le sujet n'est pas clair, il te le demande) ;
+2. écrit un texte et des hashtags pour chaque réseau, et le titre YouTube ;
+3. choisit l'image de couverture dans la vidéo ;
+4. te montre tout et attend ton accord avant de programmer.
 
-Puis demande par exemple : « programme la vidéo qui est sur mon bureau pour jeudi à 18 h sur TikTok ». Claude te montre
-le post et attend ton accord.
+La couverture choisie sert sur TikTok et Instagram. Les autres réseaux prennent leur propre image : Buffer ne permet pas de
+la choisir, ni d'envoyer une image à part. Pour regarder la vidéo, il faut Edge ou Chrome sur le PC.
 
 ## Où sont mes données
 

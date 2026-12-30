@@ -56,6 +56,12 @@
 
     <div id="tenue" class="tenue" hidden><div id="apercu" class="apercu">
       <button type="button" id="retirer" class="rond" aria-label="Retirer la vidéo" title="Retirer la vidéo"><svg class="icone"><use href="#i-croix"/></svg></button>
+      <button type="button" id="choisir-couverture" class="couverture">Couverture</button>
+      <div id="reglette" class="reglette" hidden>
+        <label for="instant" class="cache">Image de couverture</label>
+        <input id="instant" type="range" min="0" step="0.05" value="0">
+        <button type="button" id="garder-couverture" class="clair">Garder cette image</button>
+      </div>
     </div></div>
 
     <div id="compose" class="compose" hidden>
@@ -72,6 +78,7 @@
         <button type="button" id="relire-reseaux" class="lien" hidden>C’est ajouté</button>
       </div>
       <p id="aide-reseaux" class="note" hidden></p>
+      <p id="aide-couverture" class="note" hidden></p>
       <p id="trop" class="souci" role="alert" hidden></p>
 
       <div class="puces">
@@ -117,8 +124,12 @@
 <dialog id="reglages" autofocus>
   <h2>Réglages</h2>
   <h3>Piloter Postier avec Claude</h3>
-  <p>Lance cette commande une fois dans un terminal. Ensuite, dis à Claude : «&nbsp;programme cette vidéo jeudi à 18&nbsp;h&nbsp;».</p>
-  <div class="ligne"><input id="commande" class="champ" type="text" readonly aria-label="Commande pour Claude"><button type="button" id="copier" class="bouton">Copier</button></div>
+  <p id="info-claude">Dis à Claude «&nbsp;poste cette vidéo jeudi à 18&nbsp;h&nbsp;» : il la regarde, écrit un texte pour chaque réseau, choisit la couverture et te montre tout avant de programmer.</p>
+  <button type="button" id="relier-claude" class="bouton">Relier Claude</button>
+  <details>
+    <summary>Le faire à la main</summary>
+    <div class="ligne"><input id="commande" class="champ" type="text" readonly aria-label="Commande pour Claude"><button type="button" id="copier" class="bouton">Copier</button></div>
+  </details>
   <h3>Compte Buffer</h3>
   <p id="info-compte"></p>
   <button type="button" id="deconnecter" class="bouton">Déconnecter Buffer</button>

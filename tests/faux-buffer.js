@@ -25,12 +25,12 @@ function fauxBuffer({ port = 0, canaux } = {}) {
     create_post: a => {
       const canal = m.canaux.find(c => c.id === a.channelId);
       if (!canal) throw new Error('Channel not found');
-      const asset = a.assets && m.assets.get(a.assets[0].video.id);
+      const asset = a.assets && m.assets.get(a.assets[0].video.id), couverture = a.assets && (a.assets[0].video.metadata || {}).thumbnailOffset;
       if (!asset || asset.status !== 'ready') throw new Error('Asset is not ready');
       if (Date.parse(a.dueAt) <= Date.now()) throw new Error('dueAt must be in the future');
       if (canal.service === 'youtube' && !(a.metadata && a.metadata.youtube.title)) throw new Error('YouTube title is required');
       if (m.posts.filter(p => p.channelId === a.channelId && p.status === 'scheduled').length >= m.attenteMax) throw new Error('Scheduled posts limit reached for this channel');
-      const p = { id: hex(), channelId: a.channelId, text: a.text, dueAt: a.dueAt, status: 'scheduled', schedulingType: a.schedulingType, metadata: a.metadata };
+      const p = { id: hex(), channelId: a.channelId, text: a.text, dueAt: a.dueAt, status: 'scheduled', schedulingType: a.schedulingType, metadata: a.metadata, couverture };
       m.posts.push(p);
       return p;
     },

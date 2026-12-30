@@ -66,6 +66,23 @@ test('une vidéo part sur les trois réseaux, avec les bons réglages, et une se
   assert.equal(faux.posts.length, 3);
 });
 
+test('couverture : envoyée là où Buffer l’accepte, sinon le réseau choisit', async () => {
+  const e = poser({ couverture: 3.25, texte: 'Avec couverture' });
+  await envois.battement();
+  const [tt, ig, yt] = ids().map(id => faux.posts.find(p => p.channelId === id && p.text === 'Avec couverture'));
+  assert.deepEqual([tt.couverture, ig.couverture, yt.couverture], [3250, 3250, undefined]);
+  await envois.annuler(e.id);
+  assert.equal(poser({ reseaux: [ids()[0]] }).couverture, 1, 'par défaut, une image après le tout début');
+  await envois.annuler(envois.envois.at(-1).id);
+  assert.throws(() => poser({ couverture: 40 }), /entre 0 et 12 secondes/);
+});
+
+test('hashtags : cinq au plus sur Instagram, sans gêner les autres', async () => {
+  const six = 'Regarde #a #bé #c_1 #d #e #f https://exemple.fr/page#ancre';
+  assert.throws(() => poser({ texte: six }), /Instagram : 6 hashtags/);
+  await envois.annuler(poser({ texte: six, textes: { [ids()[1]]: 'Regarde #a #b' } }).id);
+});
+
 test('déplacer puis annuler', async () => {
   const e = envois.envois[0], date = dans(300);
   await envois.deplacer(e.id, date);

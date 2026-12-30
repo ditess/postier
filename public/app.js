@@ -22,7 +22,7 @@ let semaine = lundi(new Date());
 let video = null;        // { id, nom, ... } une fois reçue par Postier
 let choisis = null;      // réseaux cochés ; null = pas encore touché, tout est coché
 let textes = {};         // texte propre à un réseau
-let titreTouche = false, ouvert = null;
+let titreTouche = false, ouvert = null, couverture = null; // instant de la vidéo, en secondes
 let attendRetour = false, derniereRelecture = 0; // ajout d'un réseau en cours chez Buffer
 let lienConnexion = '';                       // connexion en cours dans le navigateur
 
@@ -114,8 +114,12 @@ function suivreChoix() {
 /* Le compte de caractères ne se montre que lorsqu'il pose problème. */
 function compter() {
   const trop = selection().map(c => ({ c, n: longueur((textes[c.id] || '').trim() ? textes[c.id] : $('texte').value) })).filter(x => x.n > x.c.max);
-  $('trop').hidden = !trop.length;
-  $('trop').textContent = trop.map(x => `Trop long pour ${x.c.reseau} : ${x.n} caractères sur ${x.c.max}.`).join(' ');
+  const dieses = selection().map(c => ({ c, n: (((textes[c.id] || '').trim() ? textes[c.id] : $('texte').value).match(/(?<![\p{L}\p{N}_&/])#[\p{L}\p{N}_]+/gu) || []).length })).filter(x => x.c.hashtags && x.n > x.c.hashtags);
+  $('trop').hidden = !trop.length && !dieses.length;
+  $('trop').textContent = [...trop.map(x => `Trop long pour ${x.c.reseau} : ${x.n} caractères sur ${x.c.max}.`), ...dieses.map(x => `Trop de hashtags pour ${x.c.reseau} : ${x.n} sur ${x.c.hashtags}.`)].join(' ');
+  const sans = selection().filter(c => !c.couverture).map(c => c.reseau);
+  $('aide-couverture').hidden = !sans.length;
+  $('aide-couverture').textContent = `Couverture choisie par le réseau lui-même : ${sans.join(', ')}.`;
 }
 const dateChoisie = () => ($('jour').value && $('heure').value ? new Date(`${$('jour').value}T${$('heure').value}`) : null);
 function libeller() {
@@ -226,10 +230,28 @@ async function deposer(f) {
     video = recue;
     libeller();
     v.title = `${f.name}, ${video.largeur} × ${video.hauteur}, ${Math.round(video.duree)} s`;
+    couverture = Math.min(1, video.duree / 3);
     await vignette(v, recue.id).catch(() => {}); // sans aperçu, le post garde un dégradé
     if (numero === depot && !matchMedia('(prefers-reduced-motion: reduce)').matches) v.play().catch(() => {});
   } catch (e) { if (numero === depot) { vider(); dire(e.message, true); } }
 }
+/* Couverture : la vidéo s'arrête, on glisse jusqu'à la bonne image, et elle devient aussi la vignette du planning. */
+function reglette(oui) { $('reglette').hidden = !oui; $('choisir-couverture').hidden = oui; }
+$('choisir-couverture').onclick = () => {
+  const v = $('apercu').querySelector('video');
+  if (!video) return dire('La vidéo est encore en cours de lecture.', true);
+  v.pause(); v.currentTime = couverture;
+  $('instant').max = Math.max(video.duree - 0.05, 0); $('instant').value = couverture;
+  reglette(true); $('instant').focus();
+};
+$('instant').oninput = () => { $('apercu').querySelector('video').currentTime = +$('instant').value; };
+$('garder-couverture').onclick = () => agir($('garder-couverture'), async () => {
+  const v = $('apercu').querySelector('video');
+  couverture = +$('instant').value;
+  await vignette(v, video.id).catch(() => {});
+  reglette(false);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) v.play().catch(() => {});
+});
 /* Avec une vidéo : la matière glisse derrière l'aperçu et le formulaire apparaît. */
 function montrer(oui) {
   $('carte').classList.toggle('garnie', oui);
@@ -238,14 +260,14 @@ function montrer(oui) {
 }
 async function vignette(v, id) {
   if (v.readyState < 2) await new Promise((ok, non) => { v.onloadeddata = ok; v.onerror = non; });
-  await new Promise(ok => { v.onseeked = ok; v.currentTime = Math.min(1, v.duration / 3); });
+  await new Promise(ok => { v.onseeked = ok; v.currentTime = Math.min(couverture, v.duration - 0.03); });
   const h = 480, l = Math.round(h * v.videoWidth / v.videoHeight), c = el('canvas', { width: l, height: h });
   c.getContext('2d').drawImage(v, 0, 0, l, h);
   const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.8));
   await demander('PUT', '/api/vignettes/' + id, b);
 }
 function vider() {
-  depot++; video = null;
+  depot++; video = null; couverture = null; reglette(false);
   const v = $('apercu').querySelector('video');
   if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); }
   montrer(false); libeller();
@@ -285,7 +307,7 @@ $('carte').onsubmit = ev => {
   if (!video) return dire('La vidéo est encore en cours de lecture.', true);
   const d = dateChoisie();
   agir($('programmer'), async () => {
-    const r = await demander('POST', '/api/envois', { videoId: video.id, texte: $('texte').value, titre: $('titre').value, date: d.toISOString(), reseaux: selection().map(c => c.id), textes, ia: $('ia').checked, enfants: $('enfants').checked });
+    const r = await demander('POST', '/api/envois', { videoId: video.id, texte: $('texte').value, titre: $('titre').value, date: d.toISOString(), reseaux: selection().map(c => c.id), textes, ia: $('ia').checked, enfants: $('enfants').checked, couverture });
     dire(`Programmé pour ${jourLong(d)} à ${heure(d)}.`);
     vider(); textes = {}; titreTouche = false;
     for (const i of ['texte', 'titre']) $(i).value = '';
@@ -352,6 +374,10 @@ function bilanMaj() {
 }
 
 $('ouvrir-reglages').onclick = () => $('reglages').showModal();
+$('relier-claude').onclick = () => agir($('relier-claude'), async () => {
+  const { relies } = await demander('POST', '/api/claude');
+  $('info-claude').textContent = relies.length ? `C’est relié à ${relies.join(' et ')}. Redémarre Claude, puis dis-lui par exemple : « poste la vidéo qui est sur mon bureau jeudi à 18 h ».` : 'Je ne trouve pas Claude sur ce PC. Installe-le, ou utilise la commande ci-dessous dans un terminal.';
+});
 $('copier').onclick = async () => { await navigator.clipboard.writeText($('commande').value); dire('Commande copiée.'); };
 $('deconnecter').onclick = () => agir($('deconnecter'), async () => { const r = await demander('POST', '/api/deconnecter'); $('reglages').close(); return r; });
 $('quitter').onclick = () => agir($('quitter'), async () => { await demander('POST', '/api/quitter'); document.body.replaceChildren(el('main', { class: 'fin' }, el('h2', {}, 'Postier est arrêté.'), el('p', { class: 'note' }, 'Tu peux fermer cette fenêtre.'))); });

@@ -14,7 +14,7 @@ async function postier(methode, chemin, corps) {
 }
 const enClair = d => new Date(d).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
 const fiche = e => ({
-  id: e.id, quand: enClair(e.date), date: e.date, video: e.video.nom, texte: e.texte,
+  id: e.id, quand: enClair(e.date), date: e.date, video: e.video.nom, texte: e.texte, ...(e.titre ? { titre_youtube: e.titre } : {}), ...(e.couverture !== undefined ? { couverture: e.couverture + ' s' } : {}),
   reseaux: e.cibles.map(c => ({ reseau: c.reseau, compte: c.nom, etat: c.etat, ...(c.texte ? { texte: c.texte } : {}), ...(c.message ? { message: c.message } : {}), ...(c.lien ? { lien: c.lien } : {}) }))
 });
 function pret(e) {
@@ -26,24 +26,38 @@ const DATE = 'Date et heure ISO 8601, par exemple 2027-01-07T18:00. Sans décala
 const OUTILS = [
   {
     name: 'voir_planning', annotations: { readOnlyHint: true },
-    description: 'Liste les réseaux connectés et les posts du planning, avec leur état : attente (gardé sur l’ordinateur), programme (chez Buffer, partira même ordinateur éteint), publie, rappel (à publier à la main), echec (lire le message).',
+    description: 'Liste les réseaux connectés (avec leurs limites et un conseil d’écriture pour chacun) et les posts du planning, avec leur état : attente (gardé sur l’ordinateur), programme (chez Buffer, partira même ordinateur éteint), publie, rappel (à publier à la main), echec (lire le message).',
     inputSchema: { type: 'object', properties: {} },
     async faire() {
       const e = pret(await postier('GET', '/api/etat'));
-      return { maintenant: enClair(Date.now()), reseaux: e.canaux.map(c => ({ id: c.id, reseau: c.reseau, compte: c.nom, utilisable: c.gere && !c.deconnecte && !c.bloque, caracteres_max: c.max })), posts: e.envois.map(fiche) };
+      return { maintenant: enClair(Date.now()), reseaux: e.canaux.map(c => ({ id: c.id, reseau: c.reseau, compte: c.nom, utilisable: c.gere && !c.deconnecte && !c.bloque, caracteres_max: c.max, ...(c.hashtags ? { hashtags_max: c.hashtags } : {}), couverture: c.couverture ? 'à choisir dans la vidéo' : 'choisie par le réseau', conseil: c.conseil })), posts: e.envois.map(fiche) };
+    }
+  },
+  {
+    name: 'regarder_video', annotations: { readOnlyHint: true },
+    description: 'Montre une vidéo de cet ordinateur sous forme de planche d’images datées, pour savoir de quoi elle parle et choisir la couverture. À appeler avant d’écrire les textes. Pour voir un passage de plus près, rappelle l’outil avec debut et fin. Le son n’est pas lu : si le sujet n’est pas clair à l’image, demande-le à la personne.',
+    inputSchema: { type: 'object', required: ['chemin'], properties: { chemin: { type: 'string', description: 'Chemin complet du fichier vidéo.' }, debut: { type: 'number', description: 'Début du passage, en secondes.' }, fin: { type: 'number', description: 'Fin du passage, en secondes.' } } },
+    async faire(a) {
+      const v = await postier('POST', '/api/videos/chemin', { chemin: a.chemin });
+      const p = await postier('POST', `/api/videos/${v.id}/planche`, { debut: a.debut, fin: a.fin });
+      return { contenu: [
+        { type: 'text', text: JSON.stringify({ video: v.nom, duree_s: v.duree, format: `${v.largeur} × ${v.hauteur}`, images_a_s: p.instants, ordre: 'de gauche à droite, puis ligne suivante' }) },
+        { type: 'image', mimeType: 'image/jpeg', data: p.image }
+      ] };
     }
   },
   {
     name: 'programmer_video', annotations: { destructiveHint: true, openWorldHint: true },
-    description: 'Programme la publication publique d’une vidéo de cet ordinateur (MP4, MOV ou M4V, 100 Mo au plus). Avant d’appeler cet outil, montre à la personne la vidéo choisie, le texte exact, les réseaux et la date, et attends son accord : une fois publié, un post ne se rappelle pas.',
+    description: 'Programme la publication publique d’une vidéo de cet ordinateur (MP4, MOV ou M4V, 100 Mo au plus). Écris un texte adapté à chaque réseau dans « textes » (voir les conseils de voir_planning), sans rien inventer sur la vidéo. Avant d’appeler cet outil, montre à la personne la vidéo choisie, le texte exact de chaque réseau, le titre, la couverture et la date, et attends son accord : une fois publié, un post ne se rappelle pas.',
     inputSchema: {
       type: 'object', required: ['chemin', 'texte', 'date'],
       properties: {
         chemin: { type: 'string', description: 'Chemin complet du fichier vidéo.' },
-        texte: { type: 'string', description: 'Description publiée avec la vidéo, hashtags compris.' },
+        texte: { type: 'string', description: 'Description publiée sur les réseaux absents de « textes », hashtags compris.' },
         date: { type: 'string', description: DATE },
         reseaux: { type: 'array', items: { type: 'string' }, description: 'Noms (« TikTok ») ou id donnés par voir_planning. Par défaut : tous les réseaux utilisables.' },
-        textes: { type: 'object', additionalProperties: { type: 'string' }, description: 'Texte propre à un réseau, par nom ou id.' },
+        textes: { type: 'object', additionalProperties: { type: 'string' }, description: 'Texte adapté à chaque réseau, hashtags compris, par nom ou id. Exemple : {"TikTok": "…", "Instagram": "…"}.' },
+        couverture: { type: 'number', description: 'Instant de la vidéo, en secondes, à montrer comme couverture : image nette, sujet visible, titre lisible. Utilisé par TikTok et Instagram ; les autres réseaux choisissent eux-mêmes.' },
         titre_youtube: { type: 'string', description: 'Obligatoire si YouTube est choisi, 100 caractères au plus.' },
         contenu_ia: { type: 'boolean', description: 'Signaler la vidéo comme créée avec l’IA.' },
         pour_enfants: { type: 'boolean', description: 'YouTube : vidéo destinée aux enfants. Non par défaut.' }
@@ -62,7 +76,9 @@ const OUTILS = [
       const date = new Date(a.date);
       if (isNaN(date)) throw new Error('Date illisible : ' + a.date);
       const v = await postier('POST', '/api/videos/chemin', { chemin: a.chemin });
-      const r = await postier('POST', '/api/envois', { videoId: v.id, texte: a.texte, titre: a.titre_youtube || '', date: date.toISOString(), reseaux, textes, ia: !!a.contenu_ia, enfants: !!a.pour_enfants });
+      // Vignette du planning : utile, mais son absence ne doit pas empêcher de programmer.
+      await postier('POST', `/api/videos/${v.id}/vignette`, { seconde: a.couverture === undefined ? Math.min(1, v.duree / 3) : a.couverture }).catch(() => {});
+      const r = await postier('POST', '/api/envois', { videoId: v.id, couverture: a.couverture, texte: a.texte, titre: a.titre_youtube || '', date: date.toISOString(), reseaux, textes, ia: !!a.contenu_ia, enfants: !!a.pour_enfants });
       return { note: 'Ajouté au planning. L’envoi à Buffer se fait dans la foulée : vérifie l’état avec voir_planning.', post: fiche(r.envois.find(x => x.id === r.id)) };
     }
   },
@@ -86,13 +102,13 @@ const OUTILS = [
 ];
 
 async function repondre({ method, params }) {
-  if (method === 'initialize') return { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'postier', version: '0.1.0' }, instructions: 'Planning de publication de vidéos sur les réseaux sociaux. Montre toujours le post complet et attends l’accord de la personne avant de programmer ou d’annuler.' };
+  if (method === 'initialize') return { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'postier', version: '0.1.0' }, instructions: 'Planning de publication de vidéos sur les réseaux sociaux. Quand la personne veut poster une vidéo : 1) voir_planning pour les réseaux, leurs limites et leurs conseils ; 2) regarder_video pour comprendre la vidéo et repérer la meilleure couverture ; 3) propose en une fois un texte par réseau, le titre YouTube, la couverture et la date ; 4) après son accord, programmer_video ; 5) vérifie avec voir_planning. Montre toujours le post complet et attends l’accord de la personne avant de programmer ou d’annuler.' };
   if (method === 'ping') return {};
   if (method === 'tools/list') return { tools: OUTILS.map(({ faire, ...o }) => o) };
   if (method === 'tools/call') {
     const o = OUTILS.find(x => x.name === params.name);
     if (!o) throw Object.assign(new Error('Outil inconnu : ' + params.name), { code: -32602 });
-    try { return { content: [{ type: 'text', text: JSON.stringify(await o.faire(params.arguments || {}), null, 1) }] }; }
+    try { const r = await o.faire(params.arguments || {}); return { content: r.contenu || [{ type: 'text', text: JSON.stringify(r, null, 1) }] }; }
     catch (e) { return { isError: true, content: [{ type: 'text', text: e.message }] }; }
   }
   throw Object.assign(new Error('Méthode inconnue : ' + method), { code: -32601 });

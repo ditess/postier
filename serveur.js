@@ -7,6 +7,8 @@ const { pipeline } = require('stream/promises');
 const { Transform } = require('stream');
 const buffer = require('./lib/buffer');
 const envois = require('./lib/envois');
+const images = require('./lib/images');
+const claude = require('./lib/claude');
 const maj = require('./lib/maj');
 const stock = require('./lib/stock');
 const { ouvrirPage } = require('./lib/navigateur');
@@ -44,9 +46,9 @@ function etat() {
   return {
     connecte: buffer.connecte(),
     compte: c.compte ? { nom: c.compte.nom, reseauxMax: c.compte.reseauxMax, attenteMax: c.compte.attenteMax } : null,
-    canaux: (c.canaux || []).map(x => ({ ...x, reseau: nomReseau(x.service), max: (RESEAUX[x.service] || {}).max || 0, gere: !!RESEAUX[x.service], rappel: surRappel(x) })),
+    canaux: (c.canaux || []).map(x => ({ ...x, reseau: nomReseau(x.service), ...(({ max = 0, hashtags = 0, couverture = false, conseil = '' }) => ({ max, hashtags, couverture: couverture && !surRappel(x), conseil }))(RESEAUX[x.service] || {}), gere: !!RESEAUX[x.service], rappel: surRappel(x) })),
     envois: envois.envois.map(({ asset, allege, passage, ...e }) => ({ ...e, apercu: fs.existsSync(envois.cheminVignette(e.video.id)), cibles: e.cibles.map(k => ({ ...k, reseau: nomReseau(k.service) })) })),
-    mcp: path.join(__dirname, 'mcp.js'),
+    mcp: claude.MCP,
     maj: maj.etat()
   };
 }
@@ -85,6 +87,29 @@ async function api(req, res, url) {
     return json(res, 200, envois.garderVideo(v));
   }
   if (m === 'POST' && p === '/api/videos/chemin') return json(res, 200, envois.importerVideo((await corpsJson(req)).chemin));
+  const lue = p.match(/^\/api\/videos\/([a-f0-9]{16})\/(fichier|planche|vignette)$/);
+  if (lue && m === 'GET' && lue[2] === 'fichier') {
+    const v = envois.trouverVideo(lue[1]);
+    res.writeHead(200, { 'Content-Type': v.ext === '.mov' ? 'video/quicktime' : 'video/mp4', 'Content-Length': fs.statSync(v.chemin).size, 'Cache-Control': 'no-store' });
+    return pipeline(fs.createReadStream(v.chemin), res);
+  }
+  if (lue && m === 'POST' && lue[2] !== 'fichier') {
+    const v = envois.trouverVideo(lue[1]), c = await corpsJson(req), seule = lue[2] === 'vignette';
+    const instants = seule ? [Math.min(Math.max(+c.seconde || 0, 0), v.duree)] : images.repartir(v.duree, c.debut, c.fin);
+    const image = await images.tirer(ADRESSE, { video: `/api/videos/${v.id}/fichier`, instants, largeur: seule ? 480 : 1500, hauteur: seule ? 480 : 1100 });
+    if (seule) fs.writeFileSync(envois.cheminVignette(v.id), image);
+    return json(res, 200, { instants, image: image.toString('base64') });
+  }
+  const travail = p.match(/^\/api\/images\/([a-f0-9]{32})$/);
+  if (travail) {
+    const t = images.travaux.get(travail[1]);
+    if (!t) return json(res, 404, { erreur: 'Demande inconnue.' });
+    if (m === 'GET') return json(res, 200, t.demande);
+    const b = await corps(req, 4 * 1024 * 1024);
+    if (b[0] === 0xff && b[1] === 0xd8) t.ok(b); else t.non('Edge et Chrome ne savent pas lire le format de cette vidéo.');
+    return json(res, 200, {});
+  }
+  if (m === 'POST' && p === '/api/claude') return json(res, 200, { relies: claude.relier() });
   const vignette = p.match(/^\/api\/vignettes\/([a-f0-9]{16})$/);
   if (vignette && m === 'PUT') {
     const b = await corps(req, 600 * 1024);
