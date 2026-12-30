@@ -1,6 +1,6 @@
 {
   "name": "postier",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Planning local pour publier ses vidéos sur les réseaux, à la date et à l'heure voulues.",
   "license": "MIT",
   "private": true,
@@ -12,6 +12,6 @@
     "serveur": "node serveur.js",
     "test": "node --test"
   },
-  "nouveautes": "Postier s'ajoute tout seul au menu Démarrer : tape « Postier » dans la recherche de Windows.",
+  "nouveautes": "Mets ta propre photo en couverture : clique sur Couverture, puis sur Mettre ma photo.",
   "repository": "github:ditess/postier"
 }

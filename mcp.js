@@ -14,7 +14,7 @@ async function postier(methode, chemin, corps) {
 }
 const enClair = d => new Date(d).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
 const fiche = e => ({
-  id: e.id, quand: enClair(e.date), date: e.date, video: e.video.nom, texte: e.texte, ...(e.titre ? { titre_youtube: e.titre } : {}), ...(e.couverture !== undefined ? { couverture: e.couverture + ' s' } : {}),
+  id: e.id, quand: enClair(e.date), date: e.date, video: e.video.nom, texte: e.texte, ...(e.titre ? { titre_youtube: e.titre } : {}), ...(e.couverture !== undefined ? { couverture: e.video.photo ? 'photo ajoutée à la fin de la vidéo' : e.couverture + ' s' } : {}),
   reseaux: e.cibles.map(c => ({ reseau: c.reseau, compte: c.nom, etat: c.etat, ...(c.texte ? { texte: c.texte } : {}), ...(c.message ? { message: c.message } : {}), ...(c.lien ? { lien: c.lien } : {}) }))
 });
 function pret(e) {
@@ -58,6 +58,7 @@ const OUTILS = [
         reseaux: { type: 'array', items: { type: 'string' }, description: 'Noms (« TikTok ») ou id donnés par voir_planning. Par défaut : tous les réseaux utilisables.' },
         textes: { type: 'object', additionalProperties: { type: 'string' }, description: 'Texte adapté à chaque réseau, hashtags compris, par nom ou id. Exemple : {"TikTok": "…", "Instagram": "…"}.' },
         couverture: { type: 'number', description: 'Instant de la vidéo, en secondes, à montrer comme couverture : image nette, sujet visible, titre lisible. Utilisé par TikTok et Instagram ; les autres réseaux choisissent eux-mêmes.' },
+        photo_couverture: { type: 'string', description: 'À la place de « couverture » : chemin complet d’une photo de cet ordinateur (JPEG, PNG ou WebP), si la personne en fournit une. Elle est ajoutée une demi-seconde à la fin de la vidéo, sur tous les réseaux choisis : préviens-la.' },
         titre_youtube: { type: 'string', description: 'Obligatoire si YouTube est choisi, 100 caractères au plus.' },
         contenu_ia: { type: 'boolean', description: 'Signaler la vidéo comme créée avec l’IA.' },
         pour_enfants: { type: 'boolean', description: 'YouTube : vidéo destinée aux enfants. Non par défaut.' }
@@ -76,9 +77,11 @@ const OUTILS = [
       const date = new Date(a.date);
       if (isNaN(date)) throw new Error('Date illisible : ' + a.date);
       const v = await postier('POST', '/api/videos/chemin', { chemin: a.chemin });
+      let video = v;
+      if (a.photo_couverture) video = await postier('POST', `/api/videos/${v.id}/photo`, { chemin: a.photo_couverture });
       // Vignette du planning : utile, mais son absence ne doit pas empêcher de programmer.
-      await postier('POST', `/api/videos/${v.id}/vignette`, { seconde: a.couverture === undefined ? Math.min(1, v.duree / 3) : a.couverture }).catch(() => {});
-      const r = await postier('POST', '/api/envois', { videoId: v.id, couverture: a.couverture, texte: a.texte, titre: a.titre_youtube || '', date: date.toISOString(), reseaux, textes, ia: !!a.contenu_ia, enfants: !!a.pour_enfants });
+      else await postier('POST', `/api/videos/${v.id}/vignette`, { seconde: a.couverture === undefined ? Math.min(1, v.duree / 3) : a.couverture }).catch(() => {});
+      const r = await postier('POST', '/api/envois', { videoId: video.id, couverture: a.photo_couverture ? undefined : a.couverture, texte: a.texte, titre: a.titre_youtube || '', date: date.toISOString(), reseaux, textes, ia: !!a.contenu_ia, enfants: !!a.pour_enfants });
       return { note: 'Ajouté au planning. L’envoi à Buffer se fait dans la foulée : vérifie l’état avec voir_planning.', post: fiche(r.envois.find(x => x.id === r.id)) };
     }
   },
@@ -102,7 +105,7 @@ const OUTILS = [
 ];
 
 async function repondre({ method, params }) {
-  if (method === 'initialize') return { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'postier', version: '0.1.0' }, instructions: 'Planning de publication de vidéos sur les réseaux sociaux. Quand la personne veut poster une vidéo : 1) voir_planning pour les réseaux, leurs limites et leurs conseils ; 2) regarder_video pour comprendre la vidéo et repérer la meilleure couverture ; 3) propose en une fois un texte par réseau, le titre YouTube, la couverture et la date ; 4) après son accord, programmer_video ; 5) vérifie avec voir_planning. Montre toujours le post complet et attends l’accord de la personne avant de programmer ou d’annuler.' };
+  if (method === 'initialize') return { protocolVersion: params.protocolVersion || '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'postier', version: '0.1.0' }, instructions: 'Planning de publication de vidéos sur les réseaux sociaux. Quand la personne veut poster une vidéo : 1) voir_planning pour les réseaux, leurs limites et leurs conseils ; 2) regarder_video pour comprendre la vidéo et repérer la meilleure couverture (ou utilise la photo que la personne fournit) ; 3) propose en une fois un texte par réseau, le titre YouTube, la couverture et la date ; 4) après son accord, programmer_video ; 5) vérifie avec voir_planning. Montre toujours le post complet et attends l’accord de la personne avant de programmer ou d’annuler.' };
   if (method === 'ping') return {};
   if (method === 'tools/list') return { tools: OUTILS.map(({ faire, ...o }) => o) };
   if (method === 'tools/call') {

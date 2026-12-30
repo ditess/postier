@@ -23,6 +23,7 @@ let video = null;        // { id, nom, ... } une fois reçue par Postier
 let choisis = null;      // réseaux cochés ; null = pas encore touché, tout est coché
 let textes = {};         // texte propre à un réseau
 let titreTouche = false, ouvert = null, couverture = null; // instant de la vidéo, en secondes
+let originale = null;    // avec une photo en couverture : { video, fichier } d'avant la photo
 let attendRetour = false, derniereRelecture = 0; // ajout d'un réseau en cours chez Buffer
 let lienConnexion = '';                       // connexion en cours dans le navigateur
 
@@ -215,9 +216,10 @@ const ouvrirDehors = page => agir(null, async () => { const r = await demander('
 function lienExterne(url) { const a = el('a', { href: url }, 'Voir le post'); a.onclick = ev => { ev.preventDefault(); ouvrirDehors(url); }; return a; }
 
 /* ---------------- Dépôt d'une vidéo ---------------- */
-let depot = 0;
+let depot = 0, fichier = null;
 async function deposer(f) {
   if (!f) return;
+  if (video && /^image\//.test(f.type)) return mettrePhoto(f);
   if (!/\.(mp4|mov|m4v)$/i.test(f.name)) return dire('Postier accepte les vidéos MP4, MOV et M4V.', true);
   if (f.size > 100 * 1024 * 1024) return dire('Cette vidéo dépasse 100 Mo, le maximum accepté par Buffer.', true);
   vider();
@@ -227,7 +229,7 @@ async function deposer(f) {
   try {
     const recue = await demander('PUT', '/api/videos?nom=' + encodeURIComponent(f.name), f);
     if (numero !== depot) return;
-    video = recue;
+    video = recue; fichier = f;
     libeller();
     v.title = `${f.name}, ${video.largeur} × ${video.hauteur}, ${Math.round(video.duree)} s`;
     couverture = Math.min(1, video.duree / 3);
@@ -247,11 +249,35 @@ $('choisir-couverture').onclick = () => {
 $('instant').oninput = () => { $('apercu').querySelector('video').currentTime = +$('instant').value; };
 $('garder-couverture').onclick = () => agir($('garder-couverture'), async () => {
   const v = $('apercu').querySelector('video');
-  couverture = +$('instant').value;
-  await vignette(v, video.id).catch(() => {});
+  const choix = +$('instant').value;
+  if (originale && choix >= originale.video.duree) couverture = video.photo; // la photo reste
+  else {
+    if (originale) { video = originale.video; montrerVideo(v, originale.fichier); originale = null; }
+    couverture = Math.min(choix, video.duree);
+    await vignette(v, video.id).catch(() => {});
+  }
   reglette(false);
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) v.play().catch(() => {});
 });
+function montrerVideo(v, blob) { URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(blob); }
+/* Sa propre photo : Postier refait la vidéo avec la photo à la fin, et l'aperçu s'arrête dessus. */
+$('mettre-photo').onclick = () => $('photo').click();
+$('photo').onchange = () => { const f = $('photo').files[0]; $('photo').value = ''; if (f) mettrePhoto(f); };
+function mettrePhoto(f) {
+  const b = $('mettre-photo'), numero = depot;
+  if (b.disabled) return;
+  b.textContent = 'Un instant…'; $('garder-couverture').disabled = $('programmer').disabled = true;
+  return agir(b, async () => {
+    const avant = originale || { video, fichier }, r = await demander('POST', `/api/videos/${avant.video.id}/photo`, f);
+    const rendue = await (await fetch(`/api/videos/${r.id}/fichier`)).blob();
+    if (numero !== depot) return;
+    originale = avant; video = r; couverture = r.photo;
+    const v = $('apercu').querySelector('video');
+    v.pause(); montrerVideo(v, rendue); v.currentTime = couverture;
+    reglette(false);
+    dire('Ta photo est en couverture. Elle apparaît une demi-seconde à la fin de la vidéo.');
+  }).finally(() => { b.textContent = 'Mettre ma photo'; $('garder-couverture').disabled = $('programmer').disabled = false; });
+}
 /* Avec une vidéo : la matière glisse derrière l'aperçu et le formulaire apparaît. */
 function montrer(oui) {
   $('carte').classList.toggle('garnie', oui);
@@ -267,7 +293,7 @@ async function vignette(v, id) {
   await demander('PUT', '/api/vignettes/' + id, b);
 }
 function vider() {
-  depot++; video = null; couverture = null; reglette(false);
+  depot++; video = null; couverture = null; originale = null; fichier = null; reglette(false);
   const v = $('apercu').querySelector('video');
   if (v) { v.pause(); URL.revokeObjectURL(v.src); v.remove(); }
   montrer(false); libeller();

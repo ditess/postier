@@ -46,8 +46,13 @@ sur mon bureau jeudi à 18 h sur tous mes réseaux ». Claude :
 3. choisit l'image de couverture dans la vidéo ;
 4. te montre tout et attend ton accord avant de programmer.
 
-La couverture choisie sert sur TikTok et Instagram. Les autres réseaux prennent leur propre image : Buffer ne permet pas de
-la choisir, ni d'envoyer une image à part. Pour regarder la vidéo, il faut Edge ou Chrome sur le PC.
+## Couverture
+
+Clique sur **Couverture**, sur l'aperçu : choisis une image de la vidéo, ou **Mettre ma photo**. Buffer n'accepte pas d'image à
+part, donc Postier ajoute ta photo une demi-seconde à la fin de la vidéo, sans toucher au reste. Il faut une vidéo H.264, le
+format le plus courant. Avec Claude : « mets cette photo en couverture ».
+
+La couverture choisie sert sur TikTok et Instagram ; les autres réseaux prennent leur propre image. Pour regarder la vidéo, il faut Edge ou Chrome sur le PC.
 
 ## Où sont mes données
 

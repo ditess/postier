@@ -33,6 +33,7 @@ function json(res, code, valeur) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(valeur));
 }
+const PHOTO_MAX = 30 * 1024 * 1024;
 async function corps(req, max = 1024 * 1024) {
   const morceaux = [];
   let n = 0;
@@ -100,13 +101,32 @@ async function api(req, res, url) {
     if (seule) fs.writeFileSync(envois.cheminVignette(v.id), image);
     return json(res, 200, { instants, image: image.toString('base64') });
   }
-  const travail = p.match(/^\/api\/images\/([a-f0-9]{32})$/);
+  const photo = p.match(/^\/api\/videos\/([a-f0-9]{16})\/photo$/);
+  if (photo && m === 'POST') { // la photo elle-même, ou son chemin sur l'ordinateur
+    let image = await corps(req, PHOTO_MAX);
+    if (/json/.test(req.headers['content-type'] || '')) {
+      let chemin; try { chemin = JSON.parse(image).chemin; } catch (e) { /* refusé juste après */ }
+      if (!path.isAbsolute(chemin || '') || !fs.existsSync(chemin) || !fs.statSync(chemin).isFile()) throw new Refus('Photo introuvable : ' + chemin);
+      if (fs.statSync(chemin).size > PHOTO_MAX) throw new Refus('Cette photo dépasse 30 Mo.');
+      image = fs.readFileSync(chemin);
+    }
+    const v = await envois.mettrePhoto(photo[1], async g => {
+      const r = await images.tirer(ADRESSE, g, image);
+      return { avcC: Buffer.from(r.avcC, 'base64'), images: r.images.map(x => ({ cle: x.cle, data: Buffer.from(x.data, 'base64') })) };
+    });
+    // Relire l'image dans la vidéo finie sert de contrôle, et de vignette pour le planning.
+    fs.writeFileSync(envois.cheminVignette(v.id), await images.tirer(ADRESSE, { video: `/api/videos/${v.id}/fichier`, instants: [v.photo], largeur: 480, hauteur: 480 }));
+    return json(res, 200, v);
+  }
+  const travail = p.match(/^\/api\/images\/([a-f0-9]{32})(\/photo)?$/);
   if (travail) {
     const t = images.travaux.get(travail[1]);
     if (!t) return json(res, 404, { erreur: 'Demande inconnue.' });
+    if (travail[2]) { res.writeHead(t.photo ? 200 : 404, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store' }); return res.end(t.photo); }
     if (m === 'GET') return json(res, 200, t.demande);
-    const b = await corps(req, 4 * 1024 * 1024);
-    if (b[0] === 0xff && b[1] === 0xd8) t.ok(b); else t.non('Edge et Chrome ne savent pas lire le format de cette vidéo.');
+    const b = await corps(req, 32 * 1024 * 1024);
+    if (b[0] === 0xff && b[1] === 0xd8) t.ok(b);
+    else { const r = JSON.parse(b); if (r.erreur) t.non(r.erreur); else t.ok(r); }
     return json(res, 200, {});
   }
   if (m === 'POST' && p === '/api/claude') return json(res, 200, { relies: claude.relier() });
